@@ -1,0 +1,20 @@
+{
+  "name": "secure-talent-match-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first MVP workspace for Secure Talent Match AI.",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node scripts/smoke-test.js && node scripts/logic-test.js && node scripts/api-smoke-test.js && node scripts/validate-workspace.js",
+    "test:static": "node scripts/smoke-test.js",
+    "test:logic": "node scripts/logic-test.js",
+    "test:api": "node scripts/api-smoke-test.js",
+    "test:workspace": "node scripts/validate-workspace.js",
+    "check": "node --check src/app.js && node --check scripts/smoke-test.js && node --check scripts/logic-test.js && node --check scripts/api-smoke-test.js && node --check scripts/validate-workspace.js && node --check scripts/generate-test-data.js && node --check scripts/serve.js"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.10",
+    "jszip": "^3.10.1",
+    "mammoth": "^1.12.0"
+  }
+}

@@ -6,7 +6,7 @@
     <title>Secure Talent Match AI</title>
     <meta
       name="description"
-      content="AI 採用マッチング支援ワークスペース"
+      content="日本市場向けの案件取り込み、候補者マッチング、提案文生成を行うローカルデスクトップアプリ"
     />
     <link rel="stylesheet" href="src/styles.css" />
   </head>
@@ -17,457 +17,375 @@
           <div class="brand-mark" aria-hidden="true">ST</div>
           <div>
             <strong>Secure Talent</strong>
-            <span>Match AI</span>
+            <span>Match AI Desktop</span>
           </div>
         </div>
+
         <nav class="nav-list">
-          <button class="nav-button is-active" type="button" data-view="needs">
-            <span aria-hidden="true">◎</span>
-            案件要件
+          <button class="nav-button is-active" type="button" data-view="matching">
+            <span aria-hidden="true">■</span>
+            マッチング
           </button>
-          <button class="nav-button" type="button" data-view="import">
-            <span aria-hidden="true">⇧</span>
-            履歴書インポート
+          <button class="nav-button" type="button" data-view="capture">
+            <span aria-hidden="true">◆</span>
+            案件取り込み
           </button>
-          <button class="nav-button" type="button" data-view="results">
-            <span aria-hidden="true">≡</span>
-            マッチング結果
+          <button class="nav-button" type="button" data-view="cases">
+            <span aria-hidden="true">●</span>
+            案件一覧
           </button>
-          <button class="nav-button" type="button" data-view="detail">
-            <span aria-hidden="true">◉</span>
-            候補者詳細
+          <button class="nav-button" type="button" data-view="candidates">
+            <span aria-hidden="true">▲</span>
+            候補者一覧
           </button>
-          <button class="nav-button" type="button" data-view="interview">
-            <span aria-hidden="true">?</span>
-            面接質問
+          <button class="nav-button" type="button" data-view="settings">
+            <span aria-hidden="true">◇</span>
+            設定
           </button>
         </nav>
-        <div class="security-note">
+
+        <div class="source-card">
           <span class="status-dot"></span>
-          ローカルモード有効
-          <small>履歴書原本は顧客環境内に保存されます</small>
+          <strong>ローカル優先</strong>
+          <small>PC 版 WeChat とメールは、HR が許可した範囲だけを読み取ります。</small>
         </div>
       </aside>
 
       <main class="workspace">
         <header class="topbar">
           <div>
-            <p class="eyebrow">AI 採用マッチング</p>
-            <h1 id="view-title">案件要件解析</h1>
+            <p class="eyebrow">AI 提案支援ワークスペース</p>
+            <h1 id="view-title">マッチング優先リスト</h1>
           </div>
-          <div class="topbar-actions admin-only" aria-hidden="true">
-            <label class="mode-toggle">
-              <input id="api-mode" type="checkbox" />
-              <span>マスキング API 拡張</span>
-            </label>
-            <button class="secondary-button" type="button" id="export-audit">
-              監査サマリーを書き出し
-            </button>
-            <button class="secondary-button" type="button" id="export-compliance">
-              コンプライアンスレポートを書き出し
-            </button>
-            <button class="secondary-button" type="button" id="export-pilot-report">
-              パイロットレポートを書き出し
-            </button>
-            <button class="secondary-button" type="button" id="export-delivery-pack">
-              パイロット納品パックを書き出し
-            </button>
+          <div class="topbar-actions">
+            <button class="primary-button" type="button" id="run-match">再マッチング</button>
           </div>
         </header>
 
-        <section class="stage-strip" aria-label="プロセス進捗">
-          <span class="stage is-active" data-stage="needs">要件</span>
-          <span class="stage" data-stage="import">インポート</span>
-          <span class="stage" data-stage="results">マッチング</span>
-          <span class="stage" data-stage="detail">確認</span>
-          <span class="stage" data-stage="interview">面接</span>
+        <section class="business-summary" aria-label="主要指標">
+          <div class="summary-card">
+            <span>新着案件</span>
+            <strong id="metric-new-cases">0</strong>
+            <small>WeChat / メールから生成</small>
+          </div>
+          <div class="summary-card">
+            <span>高スコア候補</span>
+            <strong id="metric-hot-matches">0</strong>
+            <small>85 点以上を優先表示</small>
+          </div>
+          <div class="summary-card accent">
+            <span>提案待ち</span>
+            <strong id="metric-proposals">0</strong>
+            <small>HR 確認済み</small>
+          </div>
+          <div class="summary-card danger">
+            <span>期限間近</span>
+            <strong id="metric-expiring">0</strong>
+            <small>24 時間以内に対応</small>
+          </div>
         </section>
 
-        <section class="view is-active" data-view-panel="needs">
-          <div class="business-summary" aria-label="業務サマリー">
-            <div class="summary-card">
-              <span>案件条件</span>
-              <strong id="summary-criteria-count">6</strong>
-              <small>解析済み条件</small>
-            </div>
-            <div class="summary-card">
-              <span>候補者</span>
-              <strong id="summary-candidate-count">3</strong>
-              <small>現在の候補者数</small>
-            </div>
-            <div class="summary-card">
-              <span>ショートリスト</span>
-              <strong id="summary-shortlist-count">0</strong>
-              <small>面接候補</small>
-            </div>
-            <div class="summary-card">
-              <span>AI 接続</span>
-              <strong id="summary-ai-mode">API</strong>
-              <small>要件解析に使用</small>
-            </div>
-          </div>
-          <div class="split-layout">
-            <form class="panel" id="requirement-form">
-              <div class="panel-heading">
-                <h2>案件要件 / JD</h2>
-                <p>案件要件をそのまま貼り付けると、案件名、条件、勤務地、参画時期を自動で整理します。</p>
-              </div>
-              <div class="project-switcher">
-                <label>
-                  &#31649;&#29702;&#20013;&#12398;&#26696;&#20214;
-                  <select id="project-select" aria-label="&#31649;&#29702;&#20013;&#12398;&#26696;&#20214;"></select>
-                </label>
-                <button class="secondary-button" type="button" id="new-project">&#26032;&#35215;&#26696;&#20214;</button>
-                <span id="project-count" class="pill">0 &#20214;</span>
-              </div>
-              <label>
-                案件名
-                <input id="project-title" placeholder="案件名は JD から自動抽出されます" />
-              </label>
-              <label>
-                JD / 案件要件
-                <textarea id="jd-input" placeholder="案件要件をそのまま貼り付けてください"></textarea>
-              </label>
-              <div class="form-grid">
-                <label>
-                  業界
-                  <input id="industry" placeholder="AI 解析後に自動入力" />
-                </label>
-                <label>
-                  勤務地
-                  <input id="location" placeholder="AI 解析後に自動入力" />
-                </label>
-                <label>
-                  参画可能日
-                  <input id="start-date" placeholder="AI 解析後に自動入力" />
-                </label>
-                <label>
-                  契約形態
-                  <input id="employment-type" placeholder="AI 解析後に自動入力" />
-                </label>
-              </div>
-              <button class="primary-button" type="submit" id="analyze-requirement-button">&#35299;&#26512;&#12375;&#12390;&#26465;&#20214;&#12434;&#26356;&#26032;</button>
-              <div class="analysis-progress" id="analysis-progress" hidden>
-                <span class="progress-spinner" aria-hidden="true"></span>
-                <span id="analysis-progress-text">AI &#12364;&#26696;&#20214;&#35201;&#20214;&#12434;&#35299;&#26512;&#12375;&#12390;&#12356;&#12414;&#12377;...</span>
-              </div>
-            </form>
-
-            <div class="panel">
-              <div class="panel-heading">
-                <h2>AI 解析結果</h2>
-                <p>解析結果を確認し、必要に応じて重みを調整してから候補者マッチングへ進みます。</p>
-              </div>
-              <div class="requirement-status">
+        <section class="view is-active" data-view-panel="matching">
+          <div class="results-layout">
+            <article class="panel">
+              <div class="panel-heading horizontal">
                 <div>
-                  <strong id="requirement-status-label">要件条件は未確認です</strong>
-                  <p id="requirement-status-copy">AI が解析した条件と重みを確認してから、マッチングに使用してください。</p>
+                  <h2>案件 × 候補者</h2>
+                  <p>HR が見るべき情報を、案件単位でも候補者単位でもなく、提案可能な組み合わせとして表示します。</p>
                 </div>
-                <button class="primary-button" type="button" id="confirm-requirement">要件条件を確認</button>
+                <div class="match-filter-tools">
+                  <select id="match-filter" aria-label="マッチング絞り込み">
+                    <option value="all">すべて</option>
+                    <option value="hot">85 点以上</option>
+                    <option value="confirmed">提案候補</option>
+                  </select>
+                  <input id="match-candidate-search" type="search" placeholder="候補者名" aria-label="候補者名で検索" />
+                  <input id="match-keyword-search" type="search" placeholder="案件・スキル・原文キーワード" aria-label="案件やスキルのキーワードで検索" />
+                  <select id="match-score-filter" aria-label="スコアで絞り込み">
+                    <option value="all">全スコア</option>
+                    <option value="90">90点以上</option>
+                    <option value="85">85点以上</option>
+                    <option value="75">75点以上</option>
+                  </select>
+                  <button class="secondary-button" type="button" id="clear-match-filters">クリア</button>
+                </div>
               </div>
-              <div class="readiness-card">
-                <strong>マッチング準備チェックリスト</strong>
-                <div id="readiness-list" class="readiness-list"></div>
-              </div>
-              <div id="criteria-list" class="criteria-list"></div>
-              <div class="risk-card">
-                <strong>面接確認ポイント</strong>
-                <ul id="validation-points"></ul>
-              </div>
-            </div>
-          </div>
-        </section>
+              <div id="match-filter-summary" class="filter-summary"></div>
+              <div id="match-list" class="match-list"></div>
+            </article>
 
-        <section class="view" data-view-panel="import">
-          <div class="panel">
-            <div class="panel-heading horizontal">
-              <div>
-                <h2>履歴書インポート</h2>
-                <p>履歴書、職務経歴書、ATS CSV を取り込み、候補者プロフィールとして整理します。</p>
-              </div>
-              <div class="filter-row">
-                <button class="primary-button" type="button" id="start-import">履歴書をインポート</button>
-                <button class="secondary-button business-secondary" type="button" id="download-csv-template">CSV テンプレート</button>
-              </div>
-            </div>
-            <div class="import-grid">
-              <div class="drop-zone">
-                <span aria-hidden="true">⇧</span>
-                <strong>履歴書パックまたは ATS CSV をドラッグ＆ドロップ</strong>
-                <p>PDF、Word、CSV、テキストファイルを選択できます。</p>
-                <input id="resume-files" type="file" multiple accept=".csv,.txt,.json,.doc,.docx,.xlsx" />
-              </div>
-              <div class="progress-panel">
-                <div class="progress-header">
-                  <span>インポート進捗</span>
-                  <strong id="import-percent">0%</strong>
-                </div>
-                <div class="progress-track"><span id="import-bar"></span></div>
-                <dl class="metrics compact">
-                  <div><dt>総数</dt><dd id="metric-total">0</dd></div>
-                  <div><dt>成功</dt><dd id="metric-success">0</dd></div>
-                  <div><dt>失敗</dt><dd id="metric-failed">0</dd></div>
-                  <div><dt>未処理</dt><dd id="metric-pending">0</dd></div>
-                </dl>
-              </div>
-            </div>
-            <div class="status-table" id="import-status"></div>
-            <div class="mapping-preview">
+            <aside class="panel proposal-panel">
               <div class="panel-heading">
-                <h3>最新 CSV フィールドプレビュー</h3>
-                <p>ATS のエクスポート項目が認識されているか確認します。</p>
+                <h2>提案前確認</h2>
+                <p>選択した組み合わせの提案文を生成します。原文確認は「詳細」画面で行います。</p>
               </div>
-              <div id="csv-mapping-preview" class="mapping-grid"></div>
-            </div>
-          </div>
-        </section>
-
-        <section class="view" data-view-panel="results">
-          <div class="panel">
-            <div class="panel-heading horizontal">
-              <div>
-                <h2>マッチング結果</h2>
-                <p>候補者の並び順は、ルール重み、セマンティックマッチング、説明可能な AI サマリーに基づきます。</p>
-              </div>
-              <div class="filter-row">
-                <input id="candidate-search" type="search" placeholder="スキル、氏名、リスクを検索..." aria-label="候補者を検索" />
-                <select id="sort-select" aria-label="並び順">
-                  <option value="total">総合スコア</option>
-                  <option value="skill">スキル適合</option>
-                  <option value="project">案件経験</option>
-                  <option value="language">言語力</option>
-                  <option value="availability">稼働可否</option>
-                </select>
-                <select id="level-filter" aria-label="推薦レベルで絞り込み">
-                  <option value="all">すべての推薦レベル</option>
-                  <option value="優先確認推奨">優先確認推奨</option>
-                  <option value="面接確認推奨">面接確認推奨</option>
-                  <option value="人手レビュー推奨">人手レビュー推奨</option>
-                  <option value="優先度低">優先度低</option>
-                </select>
-                <select id="review-filter" aria-label="人工判断で絞り込み">
-                  <option value="all">すべての人工判断</option>
-                  <option value="pending">人手確認待ち</option>
-                  <option value="interview">面接へ進める</option>
-                  <option value="hold">保留</option>
-                  <option value="reject">見送り</option>
-                </select>
-                <label class="compact-toggle">
-                  <input id="shortlist-only" type="checkbox" />
-                  <span>ショートリストのみ</span>
-                </label>
-                <button class="secondary-button" type="button" id="clear-filters">絞り込み解除</button>
-                <button class="primary-button" type="button" id="run-match">マッチングを再実行</button>
-                <button class="secondary-button" type="button" id="export-filtered-results">現在の絞り込み CSV を書き出し</button>
-                <button class="secondary-button" type="button" id="export-shortlist">ショートリスト CSV を書き出し</button>
-              </div>
-            </div>
-            <div id="active-filter-summary" class="active-filter-summary" aria-live="polite"></div>
-            <div class="results-layout">
-              <div id="candidate-list" class="candidate-list"></div>
-              <aside class="insight-panel">
-                <h3>選考サマリー</h3>
-                <dl class="pilot-summary business-only-summary">
-                  <div><dt>目標データ量</dt><dd id="pilot-volume">0/50</dd></div>
-                  <div><dt>証拠カバレッジ</dt><dd id="pilot-evidence">0%</dd></div>
-                  <div><dt>コンプライアンス通過</dt><dd id="pilot-compliance">0/0</dd></div>
-                  <div><dt>ショートリスト</dt><dd id="pilot-shortlist">0</dd></div>
-                  <div><dt>マッチング所要時間</dt><dd id="pilot-match-duration">未実行</dd></div>
-                </dl>
-                <h3>ショートリスト</h3>
-                <dl class="shortlist-summary">
-                  <div><dt>選択済み</dt><dd id="shortlist-count">0</dd></div>
-                  <div><dt>候補者プール</dt><dd id="candidate-count">0</dd></div>
-                </dl>
-                <h3>人工判断の分布</h3>
-                <div id="review-decision-summary" class="decision-summary" aria-label="人工判断の分布"></div>
-                <button class="secondary-button full-width admin-control" type="button" id="export-review-summary">人工判断サマリー CSV を書き出し</button>
-                <button class="secondary-button full-width" type="button" id="bulk-review-shortlist">ショートリストを面接へ進めるに設定</button>
-                <button class="secondary-button full-width admin-control" type="button" id="export-comparison">ショートリスト比較 CSV を書き出し</button>
-                <button class="secondary-button full-width" type="button" id="clear-shortlist">ショートリストをクリア</button>
-                <div class="comparison-panel admin-control">
-                  <h3>ショートリスト比較</h3>
-                  <div id="comparison-table" class="comparison-table"></div>
-                </div>
-                <div class="match-history-panel admin-control">
-                  <div class="section-heading compact-heading">
-                    <h3>マッチング実行履歴</h3>
-                    <button class="secondary-button" type="button" id="export-match-history">履歴 CSV を書き出し</button>
+              <div id="selected-match-summary" class="selected-summary"></div>
+              <div class="confirmation-stack">
+                <section class="source-box">
+                  <div class="source-box-heading">
+                    <strong>AI提案文</strong>
+                    <span id="ai-generation-status">未生成</span>
                   </div>
-                  <div id="match-history-list" class="match-history-list"></div>
-                </div>
-                <h3>スコア重み</h3>
-                <div id="weight-chart" class="weight-chart"></div>
-                <p class="assistive-copy">推薦レベルは並び替えの補助に限ります。最終判断は HR と案件責任者が確認します。</p>
-                <div class="redaction-preview admin-control">
-                  <h3>マスキングプレビュー</h3>
-                  <pre id="redaction-preview"></pre>
-                </div>
-                <div class="quality-panel admin-control">
-                  <div class="section-heading compact-heading">
-                    <h3>候補者プール品質</h3>
-                    <button class="secondary-button" type="button" id="export-quality-report">品質 CSV を書き出し</button>
-                  </div>
-                  <div id="candidate-quality-list" class="quality-list"></div>
-                </div>
-                <div class="compliance-panel admin-control">
-                  <h3>コンプライアンスチェック</h3>
-                  <div id="compliance-list" class="compliance-list"></div>
-                  <div class="acceptance-panel">
-                    <h3>MVP 受入チェックリスト</h3>
-                    <div id="acceptance-list" class="compliance-list"></div>
-                  </div>
-                </div>
-              </aside>
-            </div>
-          </div>
-        </section>
-
-        <section class="view" data-view-panel="detail">
-          <div class="detail-layout">
-            <article class="panel" id="candidate-detail"></article>
-            <aside class="panel">
-              <div class="panel-heading">
-                <h2>プロフィール補正</h2>
-                <p>HR は AI 抽出結果を補正できます。保存後はローカル監査に記録され、再マッチングできます。</p>
+                  <textarea id="proposal-output" readonly></textarea>
+                </section>
               </div>
-              <form id="candidate-edit-form" class="edit-form">
-                <label>
-                  候補者名
-                  <input id="edit-name" />
-                </label>
-                <label>
-                  職種 / 方向性
-                  <input id="edit-title" />
-                </label>
-                <label>
-                  スキルタグ
-                  <input id="edit-tags" placeholder="カンマ区切り。例：Java, Spring Boot, AWS" />
-                </label>
-                <div class="score-edit-grid">
-                  <label>スキル<input id="edit-score-skill" type="number" min="0" max="100" /></label>
-                  <label>案件<input id="edit-score-project" type="number" min="0" max="100" /></label>
-                  <label>業界<input id="edit-score-industry" type="number" min="0" max="100" /></label>
-                  <label>経験年数<input id="edit-score-seniority" type="number" min="0" max="100" /></label>
-                  <label>言語<input id="edit-score-language" type="number" min="0" max="100" /></label>
-                  <label>稼働<input id="edit-score-availability" type="number" min="0" max="100" /></label>
-                </div>
-                <label>
-                  強み
-                  <textarea id="edit-strengths" placeholder="1行に1つの強み"></textarea>
-                </label>
-                <label>
-                  ギャップ
-                  <textarea id="edit-gaps" placeholder="1行に1つのギャップ"></textarea>
-                </label>
-                <label>
-                  リスク
-                  <textarea id="edit-risks" placeholder="1行に1つのリスク"></textarea>
-                </label>
-                <button class="primary-button" type="submit">プロフィール補正を保存</button>
-              </form>
-
-              <div class="panel-heading">
-                <h2>人手確認</h2>
-                <p>メモは AI 出力を上書きせず、後続レビュー用に保存します。</p>
+              <div class="button-row">
+                <button class="primary-button" type="button" id="generate-proposal">AIで提案文を生成</button>
+                <button class="secondary-button" type="button" id="copy-proposal">コピー</button>
               </div>
-              <textarea id="human-note" placeholder="案件責任者または HR の確認コメントを記録..."></textarea>
-              <button class="primary-button" type="button" id="save-note">メモを保存</button>
-              <div id="note-log" class="note-log"></div>
             </aside>
           </div>
         </section>
 
-        <section class="view" data-view-panel="interview">
-          <div class="panel">
+        <section class="view" data-view-panel="match-detail">
+          <article class="panel detail-panel">
             <div class="panel-heading horizontal">
               <div>
-                <h2>面接質問と評価表</h2>
-                <p>質問は案件要件と候補者の実経験に基づき、技術、案件振り返り、リスク深掘りをカバーします。</p>
+                <h2>マッチング詳細</h2>
+                <p>案件原文と履歴書原文を広い画面で確認します。</p>
               </div>
-              <div class="filter-row">
-                <button class="primary-button" type="button" id="generate-questions">面接準備表を生成</button>
-                <button class="secondary-button" type="button" id="export-interview-pack">面接準備表 CSV を書き出し</button>
-                <button class="secondary-button" type="button" id="generate-shortlist-interview-pack">ショートリスト面接パックを生成</button>
-                <button class="secondary-button" type="button" id="export-shortlist-interview-pack">ショートリスト面接パック CSV を書き出し</button>
+              <div class="button-row">
+                <button class="secondary-button" type="button" id="back-to-matching">マッチングへ戻る</button>
+                <button class="primary-button" type="button" id="generate-proposal-detail">AIで提案文を生成</button>
               </div>
             </div>
-            <div class="analysis-progress interview-progress" id="interview-progress" hidden>
-              <span class="progress-spinner" aria-hidden="true"></span>
-              <span id="interview-progress-text">AI が面接準備表を生成しています...</span>
+            <div id="detail-match-summary" class="selected-summary"></div>
+            <div class="detail-source-grid">
+              <section class="source-box detail-source-box">
+                <div class="source-box-heading">
+                  <strong>案件原文</strong>
+                  <span id="detail-case-source-label"></span>
+                </div>
+                <pre id="detail-case-raw-text"></pre>
+              </section>
+              <section class="source-box detail-source-box">
+                <div class="source-box-heading">
+                  <strong>履歴書原文</strong>
+                  <span id="detail-resume-source-label"></span>
+                </div>
+                <pre id="detail-resume-raw-text"></pre>
+              </section>
             </div>
-            <div id="interview-pack" class="interview-pack"></div>
+          </article>
+        </section>
+
+        <section class="view" data-view-panel="capture">
+          <div class="split-layout">
+            <article class="panel">
+              <div class="panel-heading">
+                <h2>自動取り込み設定</h2>
+                <p>PC 版 WeChat は、指定チャットの新着監視に使います。過去ログは画面OCRではなく、下の貼り付け欄からまとめて解析します。</p>
+              </div>
+              <div class="source-grid">
+                <label>
+                  WeChat 新着監視チャット名
+                  <textarea id="wechat-chat-names">SES案件速報
+日本向けIT案件共有</textarea>
+                </label>
+                <label>
+                  メールアカウント / フォルダ
+                  <textarea id="mailbox" placeholder="環境変数 MAIL_IMAP_* を利用します">INBOX
+案件</textarea>
+                </label>
+                <label>
+                  兜底关键词
+                  <input id="keywords" value="案件, 募集, 要員, スキル, 単価, 開始, 勤務地, 面談" />
+                </label>
+                <label>
+                  取り込み間隔
+                  <select id="capture-interval">
+                    <option value="15">15 分</option>
+                    <option value="30" selected>30 分</option>
+                    <option value="60">60 分</option>
+                  </select>
+                </label>
+              </div>
+              <div class="button-row">
+                <button class="primary-button" type="button" id="read-wechat">WeChat可読性を確認</button>
+                <button class="primary-button" type="button" id="read-email">メールを読み取る</button>
+              </div>
+              <label class="full-row">
+                チャット履歴貼り付け
+                <textarea id="chat-history-input" placeholder="WeChatの過去ログや案件投稿をここにまとめて貼り付けます。AI設定済みの場合はAIで複数案件を抽出し、未設定時は兜底关键词で解析します。"></textarea>
+              </label>
+              <button class="secondary-button" type="button" id="parse-chat-history">貼り付け内容を案件化</button>
+              <div id="integration-status" class="integration-status">
+                <strong>読み取り状態</strong>
+                <span>未実行</span>
+              </div>
+              <div id="integration-log" class="integration-log"></div>
+              <div class="setting-list">
+                <div><strong>WeChat</strong><span>現在開いている指定チャットの可読テキストを確認します。継続監視や長い履歴取得はせず、過去ログは貼り付け解析を使います。</span></div>
+                <div><strong>メール</strong><span>IMAP / Outlook / 企業メールの案件フォルダから本文を解析します。</span></div>
+                <div><strong>AI解析</strong><span>AI設定済みの場合は案件判定、案件名、必須スキル、勤務地、単価、契約形態、期限を構造化します。未設定時は兜底关键词で案件カード化します。</span></div>
+              </div>
+              <button class="primary-button" type="button" id="save-sources">設定を保存</button>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading horizontal">
+              <div>
+                <h2>取り込みキュー</h2>
+                <p>新着メッセージやメールから生成された案件候補です。</p>
+              </div>
+            </div>
+              <div id="capture-list" class="case-list"></div>
+            </article>
           </div>
         </section>
 
-        <details class="admin-drawer">
-          <summary>管理メニュー</summary>
-        <section class="panel utility-panel" aria-label="ローカルデータ管理">
-          <div>
-            <strong>ローカルデータ</strong>
-            <p>案件要件、候補者、メモ、監査イベントは現在のブラウザに保存されます。</p>
-            <p class="version-line" id="workspace-version">ワークスペースバージョンを読み込み中</p>
-            <p class="save-status-line" id="auto-save-status">ローカル保存状態を読み込み中</p>
-            <div id="workspace-import-status" class="workspace-import-status">外部ワークスペースは未インポートです。</div>
-            <div id="audit-timeline" class="audit-timeline"></div>
-          </div>
-          <div class="ai-config" aria-label="AI 処理設定">
-            <strong>AI 処理設定</strong>
-            <div class="config-grid">
-              <label>
-                モデル
-                <select id="model-select">
-                  <option value="ollama-qwen-local">Ollama / Qwen ローカル</option>
-                  <option value="ollama-llama-local">Ollama / Llama ローカル</option>
-                  <option value="sanitized-api">マスキング API 拡張</option>
-                </select>
-              </label>
-              <label>
-                プロンプトバージョン
-                <input id="prompt-version" value="match-v0.1" />
-              </label>
-              <label>
-                マスキング強度
-                <select id="redaction-level">
-                  <option value="standard">標準</option>
-                  <option value="strict">厳格</option>
-                </select>
-              </label>
-            </div>
-            <div class="api-status-panel">
+        <section class="view" data-view-panel="cases">
+          <div class="panel">
+            <div class="panel-heading horizontal">
               <div>
-                <strong>API 状態</strong>
-                <span id="api-health-status">未確認</span>
-              </div>
-              <div class="api-actions">
-                <button class="secondary-button" type="button" id="check-api-health">接続確認</button>
-                <button class="secondary-button" type="button" id="sync-api-results">マッチング結果を同期</button>
+                <h2>案件一覧</h2>
+                <p>詳細確認用の一覧です。通常業務では「マッチング」画面から処理できます。</p>
               </div>
             </div>
-            <div class="api-flow-panel" aria-label="API フロー状態">
-              <strong>API フロー状態</strong>
-              <div id="api-flow-status" class="api-flow-list"></div>
+            <div class="filter-row">
+              <select id="case-status-filter" aria-label="案件ステータス">
+                <option value="active">有効案件</option>
+                <option value="new">新規</option>
+                <option value="matching">マッチング中</option>
+                <option value="proposed">提案済み</option>
+                <option value="hold">保留</option>
+                <option value="expired">期限切れ</option>
+                <option value="archived">アーカイブ</option>
+                <option value="all">すべて</option>
+              </select>
             </div>
-            <div class="role-panel" aria-label="ロール権限">
-              <label>
-                現在のロール
-                <select id="role-select">
-                  <option value="hr">HR 採用責任者</option>
-                  <option value="owner">案件責任者</option>
-                  <option value="auditor">監査閲覧者</option>
-                </select>
-              </label>
-              <div id="role-permission-list" class="role-permission-list"></div>
-            </div>
-          </div>
-          <div class="utility-actions">
-            <button class="secondary-button" type="button" id="export-state">ワークスペース JSON を書き出し</button>
-            <button class="secondary-button" type="button" id="import-state-trigger">ワークスペース JSON をインポート</button>
-            <button class="secondary-button danger-button" type="button" id="clear-local-storage">ローカル保存をクリア</button>
-            <input id="import-state-file" class="visually-hidden" type="file" accept=".json,application/json" />
+            <div id="case-list" class="case-list"></div>
           </div>
         </section>
-        </details>
+
+        <section class="view" data-view-panel="candidates">
+          <div class="panel">
+            <div class="panel-heading horizontal">
+              <div>
+                <h2>候補者一覧</h2>
+                <p>履歴書原文を取り込み、稼働状況と提案履歴を管理します。提案判断はマッチング画面で行います。</p>
+              </div>
+              <label class="file-import-button secondary-button">
+                履歴書を取り込む
+                <input id="resume-files" type="file" multiple accept=".txt,.json,.csv,.md,.docx,.xlsx" />
+              </label>
+            </div>
+            <div id="resume-import-status" class="integration-status">
+              <strong>履歴書取り込み状態</strong>
+              <span>未実行</span>
+            </div>
+            <div class="filter-row">
+              <select id="talent-status-filter" aria-label="候補者ステータス">
+                <option value="active">有効候補者</option>
+                <option value="available">稼働待ち</option>
+                <option value="proposing">提案中</option>
+                <option value="interview">面談中</option>
+                <option value="working">稼働中</option>
+                <option value="paused">休止</option>
+                <option value="archived">アーカイブ</option>
+                <option value="all">すべて</option>
+              </select>
+            </div>
+            <div id="talent-list" class="talent-grid"></div>
+          </div>
+        </section>
+
+        <section class="view" data-view-panel="settings">
+          <div class="split-layout">
+            <article class="panel">
+              <div class="panel-heading">
+                <h2>邮箱接入设置</h2>
+                <p>HR 可以在这里直接配置收件箱；保存后，“邮件读取”会优先使用这里的设置。</p>
+              </div>
+              <div class="settings-grid">
+                <label>
+                  IMAP 服务器
+                  <input id="setting-email-host" autocomplete="off" placeholder="imap.example.com" />
+                </label>
+                <label>
+                  端口
+                  <input id="setting-email-port" type="number" min="1" max="65535" value="993" />
+                </label>
+                <label>
+                  邮箱账号
+                  <input id="setting-email-user" autocomplete="username" placeholder="hr@example.com" />
+                </label>
+                <label>
+                  邮箱密码 / App Password
+                  <input id="setting-email-password" type="password" autocomplete="current-password" />
+                </label>
+                <label>
+                  文件夹
+                  <input id="setting-email-folder" placeholder="INBOX" />
+                </label>
+                <label>
+                  每次读取数量
+                  <input id="setting-email-limit" type="number" min="1" max="100" value="20" />
+                </label>
+                <label class="checkbox-row">
+                  <input id="setting-email-secure" type="checkbox" checked />
+                  SSL / TLS
+                </label>
+              </div>
+              <div class="panel-divider"></div>
+              <div class="panel-heading">
+                <h2>AI 接入设置</h2>
+                <p>配置后，案件解析和提案文生成会调用所选 AI；未配置时仍会使用本地兜底逻辑。</p>
+              </div>
+              <div class="settings-grid">
+                <label>
+                  AI 服务
+                  <select id="setting-ai-provider">
+                    <option value="deepseek">DeepSeek</option>
+                  </select>
+                </label>
+                <label>
+                  API Key
+                  <input id="setting-ai-api-key" type="password" autocomplete="off" placeholder="sk-..." />
+                </label>
+                <label>
+                  Base URL
+                  <input id="setting-ai-base-url" autocomplete="off" placeholder="https://api.deepseek.com" />
+                </label>
+                <label>
+                  Model
+                  <input id="setting-ai-model" autocomplete="off" placeholder="deepseek-chat" />
+                </label>
+                <label>
+                  超时时间（毫秒）
+                  <input id="setting-ai-timeout" type="number" min="5000" step="1000" value="30000" />
+                </label>
+              </div>
+              <div class="button-row settings-actions">
+                <button class="primary-button" type="button" id="save-integration-settings">保存接入设置</button>
+                <button class="secondary-button" type="button" id="clear-integration-settings">清空设置</button>
+              </div>
+              <div id="settings-status" class="integration-status">
+                <strong>配置状态</strong>
+                <span>未保存</span>
+              </div>
+            </article>
+            <article class="panel">
+              <div class="panel-heading">
+                <h2>運用メモ</h2>
+                <p>本アプリは HR のローカル業務支援です。無断取得やアカウント回避は行わず、許可された画面とメールだけを対象にします。</p>
+              </div>
+              <div class="setting-list">
+                <div><strong>WeChat 新着監視</strong><span>指定チャット名のウィンドウを対象に、今後表示される新着だけを扱います。長い履歴は貼り付け解析で処理します。</span></div>
+                <div><strong>メール読み取り</strong><span>件名・本文・差出人・添付ファイル名から案件関連メールを判定します。</span></div>
+                <div><strong>優先表示</strong><span>案件と候補者の組み合わせだけを表示し、HR が一覧情報に埋もれない設計にします。</span></div>
+                <div><strong>データ保存</strong><span>現在はローカル保存です。後続で SQLite と監査ログに拡張できます。</span></div>
+              </div>
+            </article>
+            <article class="panel">
+              <div class="panel-heading">
+                <h2>実行状態</h2>
+                <p id="runtime-status">ローカル状態を読み込み中...</p>
+              </div>
+              <button class="secondary-button danger-button" type="button" id="reset-demo">デモデータをリセット</button>
+            </article>
+          </div>
+        </section>
       </main>
     </div>
 

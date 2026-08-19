@@ -16,6 +16,8 @@
 | `docs/development/03-data-model.md` | 数据模型草案 |
 | `database/sqlite/001_schema.sql` | SQLite 初始化 SQL |
 | `database/postgres/001_schema.sql` | PostgreSQL 初始化 SQL |
+| `docker-compose.yml` | 本地 PostgreSQL Docker Compose 配置 |
+| `.env.postgres.example` | PostgreSQL 本地环境模板 |
 | `.env.example` | 环境变量模板，不包含密钥 |
 
 ## 2. 前置依赖
@@ -28,7 +30,8 @@
 数据库仅在需要验证 SQL 或准备后续持久化开发时安装：
 
 - SQLite 3 CLI：执行 `database/sqlite/001_schema.sql`。
-- PostgreSQL 14 以上及 `psql` CLI：执行 `database/postgres/001_schema.sql`。
+- Docker Desktop：推荐方式，用 Docker Compose 启动 PostgreSQL 并自动执行 `database/postgres/001_schema.sql`。
+- PostgreSQL 14 以上及 `psql` CLI：仅在不用 Docker 时需要。
 
 ## 3. 安装依赖
 
@@ -64,6 +67,15 @@ Copy-Item .env.example .env
 | `DEEPSEEK_TIMEOUT_MS` | 否 | `30000` | API 超时时间，毫秒 |
 
 注意：当前应用代码没有读取 `DATABASE_URL`、`DB_HOST`、`DB_NAME` 等数据库连接变量。数据库 SQL 是为后续持久化开发和本地 schema 验证准备的，不是当前 `npm start` 的启动前置条件。
+
+PostgreSQL Docker Compose 使用以下变量，可通过 `.env.postgres.local` 覆盖。不要把真实密码提交到仓库：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `POSTGRES_DB` | `secure_talent_match_ai` | 本地数据库名 |
+| `POSTGRES_USER` | `secure_talent_app` | 本地应用数据库用户 |
+| `POSTGRES_PASSWORD` | `secure_talent_dev_password` | 本地开发默认密码，个人环境可覆盖 |
+| `POSTGRES_PORT` | `5432` | 暴露到主机的端口 |
 
 ## 5. 启动应用
 
@@ -118,7 +130,79 @@ sqlite3 database\sqlite\secure_talent_match_ai.db "SELECT version, applied_at FR
 sqlite3 database\sqlite\secure_talent_match_ai.db ".tables"
 ```
 
-### 6.2 PostgreSQL
+### 6.2 PostgreSQL（Docker Compose 推荐）
+
+启动 PostgreSQL：
+
+```powershell
+docker compose up -d postgres
+```
+
+也可以使用 npm 辅助脚本：
+
+```powershell
+npm run db:up
+```
+
+首次启动全新 Docker volume 时，容器会自动执行：
+
+```text
+database/postgres/001_schema.sql
+```
+
+确认容器健康状态：
+
+```powershell
+docker compose ps
+```
+
+确认迁移记录：
+
+```powershell
+docker compose exec postgres psql -U secure_talent_app -d secure_talent_match_ai -c "SELECT version, applied_at FROM schema_migrations;"
+```
+
+等价的 npm 辅助脚本：
+
+```powershell
+npm run db:verify
+```
+
+确认表已创建：
+
+```powershell
+docker compose exec postgres psql -U secure_talent_app -d secure_talent_match_ai -c "\dt"
+```
+
+停止数据库但保留数据：
+
+```powershell
+docker compose down
+```
+
+也可以使用：
+
+```powershell
+npm run db:down
+```
+
+重置本地数据库并重新执行初始化 SQL：
+
+```powershell
+docker compose down -v
+docker compose up -d postgres
+```
+
+如果需要覆盖默认密码或端口：
+
+```powershell
+Copy-Item .env.postgres.example .env.postgres.local
+docker compose --env-file .env.postgres.local up -d postgres
+```
+
+`.env.postgres.local` 已被 `.gitignore` 忽略。
+
+### 6.3 PostgreSQL（非 Docker）
 
 创建数据库：
 

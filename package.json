@@ -3,18 +3,31 @@
   "version": "0.1.0",
   "private": true,
   "description": "Local-first MVP workspace for Secure Talent Match AI.",
+  "main": "electron-main.js",
   "scripts": {
-    "start": "node scripts/serve.js",
+    "start": "electron .",
+    "start:web": "node scripts/serve.js",
     "test": "node scripts/smoke-test.js && node scripts/logic-test.js && node scripts/api-smoke-test.js && node scripts/validate-workspace.js",
     "test:static": "node scripts/smoke-test.js",
     "test:logic": "node scripts/logic-test.js",
     "test:api": "node scripts/api-smoke-test.js",
     "test:workspace": "node scripts/validate-workspace.js",
-    "check": "node --check src/app.js && node --check scripts/smoke-test.js && node --check scripts/logic-test.js && node --check scripts/api-smoke-test.js && node --check scripts/validate-workspace.js && node --check scripts/generate-test-data.js && node --check scripts/serve.js"
+    "diagnose:wechat": "node scripts/diagnose-wechat.js",
+    "db:up": "docker compose up -d postgres",
+    "db:ps": "docker compose ps postgres",
+    "db:logs": "docker compose logs --no-color --tail=120 postgres",
+    "db:verify": "docker compose exec postgres psql -U secure_talent_app -d secure_talent_match_ai -c \"SELECT version, applied_at FROM schema_migrations;\"",
+    "db:down": "docker compose down",
+    "check": "node --check src/app.js && node --check src/integrations/case-parser.js && node --check src/integrations/email-reader.js && node --check src/integrations/wechat-reader.js && node --check src/integrations/proposal-generator.js && node --check src/integrations/resume-reader.js && node --check electron-main.js && node --check electron-preload.js && node --check scripts/smoke-test.js && node --check scripts/logic-test.js && node --check scripts/api-smoke-test.js && node --check scripts/validate-workspace.js && node --check scripts/generate-test-data.js && node --check scripts/serve.js && node --check scripts/diagnose-wechat.js"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.10",
+    "imapflow": "^1.6.6",
     "jszip": "^3.10.1",
+    "mailparser": "^3.9.15",
     "mammoth": "^1.12.0"
+  },
+  "devDependencies": {
+    "electron": "^43.4.0"
   }
 }

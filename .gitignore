@@ -1,5 +1,6 @@
 node_modules/
 .env
+.env.postgres.local
 *.log
 
 # Local database files generated from database/*/001_schema.sql

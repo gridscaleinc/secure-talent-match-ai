@@ -1,58 +1,98 @@
 # Database Configuration
 
-This directory contains the database bootstrap files for Secure Talent Match AI.
+This directory contains database bootstrap files for Secure Talent Match AI.
 
 Current project status:
 
-- The running MVP service is still mostly in-memory and file-based.
-- The product architecture targets SQLite for a local PoC.
-- PostgreSQL is the recommended upgrade path for enterprise pilots.
+- The running MVP service still stores API state in memory and browser workspace state in `localStorage`.
+- PostgreSQL can now be started locally with Docker Compose and initialized from `database/postgres/001_schema.sql`.
+- The app does not read `DATABASE_URL` yet, so the database is ready for persistence work but is not used by `npm start`.
 
 ## Files
 
-- `sqlite/001_schema.sql`: SQLite schema for local development and PoC usage.
-- `postgres/001_schema.sql`: PostgreSQL schema for shared environments and enterprise pilots.
+- `postgres/001_schema.sql`: PostgreSQL schema for local Docker and future shared environments.
+- `sqlite/001_schema.sql`: SQLite schema for local PoC validation.
+- `../docker-compose.yml`: Local PostgreSQL service using the official PostgreSQL image.
+- `../.env.postgres.example`: Safe PostgreSQL environment template.
 
-## Environment Variables
+## Docker PostgreSQL
 
-Use `.env.example` as the safe template and put real values in `.env`.
-
-```text
-DB_CLIENT=sqlite
-DATABASE_URL=file:./data/secure-talent-match-ai.sqlite
-DB_MIGRATIONS_DIR=./database/sqlite
-```
-
-For PostgreSQL:
-
-```text
-DB_CLIENT=postgres
-DATABASE_URL=postgresql://secure_talent_app:replace-with-password@127.0.0.1:5432/secure_talent_match_ai
-DB_SSL=false
-DB_POOL_MIN=1
-DB_POOL_MAX=10
-DB_MIGRATIONS_DIR=./database/postgres
-```
-
-## Initialization
-
-SQLite:
+Start PostgreSQL:
 
 ```powershell
-New-Item -ItemType Directory -Force data | Out-Null
-sqlite3 .\data\secure-talent-match-ai.sqlite ".read .\database\sqlite\001_schema.sql"
+docker compose up -d postgres
 ```
 
-PostgreSQL:
+Equivalent npm helper:
 
 ```powershell
-createdb secure_talent_match_ai
+npm run db:up
+```
+
+On the first startup of a fresh Docker volume, PostgreSQL automatically executes:
+
+```text
+database/postgres/001_schema.sql
+```
+
+Verify the schema:
+
+```powershell
+docker compose exec postgres psql -U secure_talent_app -d secure_talent_match_ai -c "SELECT version, applied_at FROM schema_migrations;"
+docker compose exec postgres psql -U secure_talent_app -d secure_talent_match_ai -c "\dt"
+```
+
+Equivalent migration check:
+
+```powershell
+npm run db:verify
+```
+
+Stop the database without deleting data:
+
+```powershell
+docker compose down
+```
+
+Equivalent npm helper:
+
+```powershell
+npm run db:down
+```
+
+Reset the local database volume and rerun initialization:
+
+```powershell
+docker compose down -v
+docker compose up -d postgres
+```
+
+## Environment
+
+`docker-compose.yml` has local defaults so it can start without a separate env file:
+
+```text
+POSTGRES_DB=secure_talent_match_ai
+POSTGRES_USER=secure_talent_app
+POSTGRES_PASSWORD=secure_talent_dev_password
+POSTGRES_PORT=5432
+```
+
+For personal overrides, copy `.env.postgres.example` to `.env.postgres.local` and pass it explicitly:
+
+```powershell
+Copy-Item .env.postgres.example .env.postgres.local
+docker compose --env-file .env.postgres.local up -d postgres
+```
+
+Keep real passwords in local env files only.
+
+## Manual PostgreSQL Initialization
+
+If using a PostgreSQL server outside Docker, create a database and run:
+
+```powershell
 psql "postgresql://secure_talent_app:replace-with-password@127.0.0.1:5432/secure_talent_match_ai" -f .\database\postgres\001_schema.sql
 ```
 
-## Notes
-
-- Store resumes, parsed raw text, exports, and generated files on disk under `STORAGE_ROOT`, not directly in the database.
-- Store database references to those files in tables such as `resume_documents`.
-- Avoid storing unnecessary personal information. Use sanitized text where possible.
-- Keep audit logs append-only.
+The SQL records `001_schema` in `schema_migrations`.

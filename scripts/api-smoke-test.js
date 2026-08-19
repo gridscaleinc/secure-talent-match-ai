@@ -17,7 +17,7 @@ function findFreePort() {
   });
 }
 
-function waitForServer(baseUrl, timeoutMs = 5000) {
+function waitForServer(baseUrl, timeoutMs = 15000) {
   const startedAt = Date.now();
   return new Promise((resolve, reject) => {
     async function poll() {

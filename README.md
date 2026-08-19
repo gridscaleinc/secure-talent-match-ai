@@ -1,106 +1,94 @@
 # Secure Talent Match AI
 
-Local environment setup: see `docs/development/10-local-environment-setup.md`.
+Secure Talent Match AI is a Japanese-market HR / SES proposal support desktop app.
 
-Secure Talent Match AI は、案件要件 / JD、履歴書、職務経歴書、ATS CSV をもとに、説明可能な候補者ショートリストを作成するローカル優先の MVP ワークスペースです。
+It reads IMAP mail folders, monitors authorized PC WeChat windows for new visible messages, supports pasted chat history import, matches project cases with available candidates, and shows only proposal-ready `案件 x 候補者` combinations to HR.
 
-## 現在の機能
+## Main Screens
 
-- 案件要件 / JD 入力と AI 条件解析のシミュレーション。
-- マッチング重みの人手調整と要件条件の確認。
-- 履歴書インポート、解析、マスキング、登録進捗のシミュレーション。
-- CSV / TXT / JSON のブラウザ内読み取りと候補者プロフィール生成。
-- ATS CSV テンプレートのダウンロードと CSV フィールドプレビュー。
-- 候補者の推薦レベル、ショートリスト、人工判断による絞り込み。
-- 現在の絞り込み結果、ショートリスト、比較表、面接準備表、監査サマリー、コンプライアンスレポートの CSV 書き出し。
-- 候補者詳細、スコア内訳、強み、ギャップ、リスク、証拠表示。
-- 候補者プロフィール補正と人手確認メモの保存。
-- AI 処理設定、マスキングプレビュー、API 接続確認。
-- ワークスペース JSON の書き出し / インポート / サンプルダウンロード。
-- HR 採用責任者、案件責任者、監査閲覧者の基本ロール表示。
-- 120 件のサンプル候補者を使ったパイロットデモ一括準備。
+- `マッチング`: Default screen. Shows high-value case-candidate combinations first.
+- `案件取り込み`: Configure PC WeChat new-message monitor, IMAP mail folder, AI-first case parsing, fallback keywords, and pasted chat history import.
+- `案件一覧`: Review imported cases, status, archive, and filters.
+- `候補者一覧`: Import resumes, review available candidates, status, archive, and proposal history.
+- `設定`: Local operation and reading policy.
 
-AI の出力は採用判断の補助として扱います。自動採用、自動見送り、合格 / 不合格の確定判断には使用しません。
-
-## 起動方法
-
-プロジェクトルートでローカルサーバーを起動します。
+## Run
 
 ```powershell
+npm install
 npm start
 ```
 
-起動後、次の URL を開きます。
+Browser preview:
 
-```text
-http://127.0.0.1:4173/
+```powershell
+npm run start:web
 ```
 
-API も同じサーバーで提供されます。
-
-- `http://127.0.0.1:4173/api/v1`
-- `http://127.0.0.1:4173/api/v1/openapi.json`
-- `http://127.0.0.1:4173/api/v1/workspace-schema.json`
-- `http://127.0.0.1:4173/api/v1/sample-workspace.json`
-- `http://127.0.0.1:4173/api/v1/health`
-
-環境変数、AI 接続、SQLite / PostgreSQL 初期化 SQL は [docs/development/10-environment-configuration.md](docs/development/10-environment-configuration.md) を参照してください。
-
-## ローカル自動チェック
-
-主要な画面ノード、アプリロジック、API、workspace schema をまとめて確認します。
+## Test
 
 ```powershell
 npm test
 ```
 
-構文だけを確認する場合:
+Syntax check:
 
 ```powershell
 npm run check
 ```
 
-API だけを確認する場合:
+## IMAP Configuration
 
-```powershell
-npm run test:api
+Set these values in `.env` or your shell environment:
+
+```text
+MAIL_IMAP_HOST=imap.example.com
+MAIL_IMAP_PORT=993
+MAIL_IMAP_SECURE=true
+MAIL_IMAP_USER=recruiting@example.com
+MAIL_IMAP_PASSWORD=app-password
+MAIL_IMAP_FOLDER=INBOX
+MAIL_IMAP_LIMIT=20
 ```
 
-workspace JSON Schema とサンプルだけを確認する場合:
+## AI Case Parsing And Proposal Generation
 
-```powershell
-npm run test:workspace
+When HR selects a `案件 x 候補者` match, the right-side confirmation panel shows:
+
+- 案件原文
+- 履歴書原文
+- AI提案文
+
+If DeepSeek-compatible settings are configured, case ingestion uses AI first to decide whether text is a real project case and to extract the title, required skills, budget, location, contract type, urgency, and summary. The same settings also let `AIで提案文を生成` create a personalized Japanese proposal from the selected case source text and candidate resume source text.
+
+```text
+DEEPSEEK_API_KEY=your-api-key
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_TIMEOUT_MS=30000
 ```
 
-## 機能検証手順
+If the AI key is not configured or an AI call fails, the app falls back to the existing local keyword/rule parser and clearly reports that fallback was used.
 
-手動の機能検証は [docs/development/09-functional-verification-ja.md](docs/development/09-functional-verification-ja.md) を参照してください。
+## Resume Import
 
-## 開発ドキュメント
+Use `候補者一覧` -> `履歴書を取り込む`.
 
-MVP 開発ドキュメントは `docs/development/` にあります。
+Electron desktop mode supports:
 
-- `00-overview.md`
-- `01-requirements.md`
-- `02-architecture.md`
-- `03-data-model.md`
-- `04-api-spec.md`
-- `05-ai-matching-design.md`
-- `06-security-privacy.md`
-- `07-implementation-roadmap.md`
-- `08-test-plan.md`
-- `09-functional-verification-ja.md`
-- `10-environment-configuration.md`
-- `openapi.v0.1.json`
-- `workspace-schema.v0.2.json`
-- `sample-workspace.v0.2.json`
+- `.txt`
+- `.md`
+- `.csv`
+- `.json`
+- `.docx`
+- `.xlsx`
 
-データベース初期化 SQL は `database/` にあります。
+The imported raw resume text is saved as `履歴書原文` and is used when generating personalized AI proposal text.
 
-## 次の開発候補
+## WeChat New-Message Monitoring
 
-- 現在の静的データをバックエンド API に接続する。
-- PDF / Word の実解析フローを追加し、CSV フィールドマッピングを設定可能にする。
-- SQLite と監査ログ永続化を追加する。
-- Ollama と FAISS / Chroma によるローカル LLM / ベクトル検索を接続する。
-- 匿名化した日本語の履歴書 / 職務経歴書サンプルで解析とスコアリングの評価セットを作る。
+The WeChat reader is Windows-only and targets PC WeChat windows that HR has opened and authorized by chat name. It is intended for new or currently visible messages, not full historical chat extraction.
+
+Long WeChat history should be copied from WeChat and pasted into `チャット履歴貼り付け`. This is faster and more reliable than OCR for long conversations.
+
+No account bypass or hidden background extraction is implemented.

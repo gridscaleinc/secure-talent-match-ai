@@ -4,7 +4,8 @@ const vm = require("vm");
 
 const root = path.resolve(__dirname, "..");
 const appPath = path.join(root, "src", "app.js");
-const sampleWorkspacePath = path.join(root, "docs", "development", "sample-workspace.v0.2.json");
+const { parseCaseFromText, looksLikeCaseText } = require("../src/integrations/case-parser");
+const { fallbackProposal } = require("../src/integrations/proposal-generator");
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -14,8 +15,7 @@ function loadAppForTesting() {
   const app = fs.readFileSync(appPath, "utf8").replace(/\ninit\(\);\s*$/, "");
   const context = {
     console,
-    Blob: class Blob {},
-    URL: { createObjectURL: () => "blob:test", revokeObjectURL: () => {} },
+    navigator: { clipboard: { writeText: async () => {} } },
     window: {
       localStorage: {
         getItem: () => null,
@@ -24,13 +24,14 @@ function loadAppForTesting() {
       },
       clearTimeout: () => {},
       setTimeout: () => 0,
+      location: { reload: () => {} },
+      secureTalentDesktop: { isElectron: true },
       confirm: () => true,
     },
     document: {
       querySelector: () => null,
       querySelectorAll: () => [],
-      createElement: () => ({ click: () => {}, remove: () => {} }),
-      body: { appendChild: () => {} },
+      addEventListener: () => {},
     },
   };
   vm.createContext(context);
@@ -38,15 +39,20 @@ function loadAppForTesting() {
     `${app}
 globalThis.__test__ = {
   state,
-  validateWorkspacePayload,
-  detectSensitiveDataLeaks,
-  collectDecisionLanguageViolations,
-  analyzeScoreConcentration,
-  matchRunHistory,
-  dedupeCandidateRecords,
-  cleanEvidenceText,
-  normalizeCandidateEvidence,
-  inferCandidateFromText
+  sharedSkillScore,
+  matchReasons,
+  confirmationPoints,
+  buildMatches,
+  caseById,
+  talentById,
+  confirmMatch,
+  candidateFromResumeFile,
+  parseCaseFromPastedText,
+  updateCaseStatus,
+  toggleCaseArchive,
+  deleteCase,
+  updateTalentStatus,
+  toggleTalentArchive
 };`,
     context,
     { filename: appPath }
@@ -55,101 +61,58 @@ globalThis.__test__ = {
 }
 
 const api = loadAppForTesting();
-const sampleWorkspace = JSON.parse(fs.readFileSync(sampleWorkspacePath, "utf8"));
 
-const validWorkspace = api.validateWorkspacePayload(sampleWorkspace);
-assert(validWorkspace.valid, `sample workspace should validate: ${validWorkspace.errors.join("; ")}`);
+const importedCase = parseCaseFromText({
+  subject: "急募 Java AWS 案件",
+  source: "メール / INBOX",
+  text: "案件名: 決済基盤 Java案件\n必須スキル: Java Spring Boot AWS\n単価: 75000円\n勤務地: 東京\n開始: 即日",
+});
+assert(looksLikeCaseText(importedCase.rawText || importedCase.summary), "case parser should identify imported job text");
+assert(importedCase.skills.includes("Java") && importedCase.skills.includes("AWS"), "case parser should extract skills for matching");
+api.state.cases.unshift(importedCase);
 
-const invalidWorkspace = api.validateWorkspacePayload({ ...sampleWorkspace, userRole: "admin", candidates: {} });
-assert(!invalidWorkspace.valid, "invalid workspace should be rejected");
-assert(
-  invalidWorkspace.errors.some((error) => error.includes("userRole")) &&
-    invalidWorkspace.errors.some((error) => error.includes("candidates")),
-  "workspace validation should report role and candidates errors"
-);
+const javaCase = api.state.cases.find((item) => item.skills.includes("Java"));
+const javaTalent = api.state.talents.find((item) => item.skills.includes("Payment"));
+const reactTalent = api.state.talents.find((item) => item.skills.includes("React"));
 
-const leaks = api.detectSensitiveDataLeaks("Contact: jane@example.com / +81 90 1234 5678 / 株式会社テスト / 年収 800万円");
-assert(leaks.some((item) => item.type === "email"), "sensitive leak scan should detect email");
-assert(leaks.some((item) => item.type === "phone"), "sensitive leak scan should detect phone");
-assert(leaks.some((item) => item.type === "company"), "sensitive leak scan should detect company");
-assert(leaks.some((item) => item.type === "salary"), "sensitive leak scan should detect salary");
-assert(api.detectSensitiveDataLeaks("[EMAIL] [PHONE] [COMPANY] 年収 [SALARY]").length === 0, "redacted placeholders should not be treated as leaks");
+assert(api.sharedSkillScore(javaCase, javaTalent) > api.sharedSkillScore(javaCase, reactTalent), "skill overlap should improve match score");
+assert(api.matchReasons(javaCase, javaTalent).length > 0, "matching should explain why a candidate fits a case");
+assert(api.confirmationPoints(javaCase, javaTalent).length > 0, "matching should provide HR confirmation points");
+const fallback = fallbackProposal({ caseItem: javaCase, talent: javaTalent, match: { score: 91, reasons: ["Java experience"], confirmationPoints: ["単価確認"] } });
+assert(fallback.includes(javaCase.title) && fallback.includes(javaTalent.name), "fallback proposal should use selected case and talent facts");
 
-api.state.candidates = [
-  { id: "risk-1", level: "AI 判定合格", summary: "", strengths: [], gaps: [], risks: [], evidence: [] },
-];
-let violations = api.collectDecisionLanguageViolations();
-assert(violations.length > 0, "decision language scanner should detect automatic decision wording");
-api.state.candidates = [
-  { id: "safe-1", level: "建议面试确认", summary: "AI 仅提供辅助判断，不提供自动录用。", strengths: [], gaps: [], risks: [], evidence: [] },
-];
-violations = api.collectDecisionLanguageViolations();
-assert(violations.length === 0, "decision language scanner should ignore prohibition/support context");
+api.buildMatches();
+assert(api.state.matches.length > 0, "matching should create proposal candidates");
+assert(api.state.matches[0].score >= api.state.matches.at(-1).score, "matches should be sorted by score");
+assert(api.state.matches.every((match) => match.score >= 72), "low value matches should be hidden from HR");
 
-api.state.criteria = [
-  { id: "skill-java", weight: 80, category: "技能" },
-  { id: "project-payment", weight: 10, category: "项目" },
-  { id: "language", weight: 10, category: "语言" },
-];
-api.state.shortlistIds = [];
-api.state.candidates = [
-  { id: "a", total: 90, scores: { skill: 95, project: 60, language: 60 } },
-  { id: "b", total: 88, scores: { skill: 92, project: 62, language: 64 } },
-];
-const concentrated = api.analyzeScoreConcentration();
-assert(!concentrated.status, "score concentration should flag over-reliance on one weighted dimension");
-assert(concentrated.detail.includes("重みの人工確認"), "score concentration detail should ask for human weight review");
+const firstMatch = api.state.matches[0];
+api.confirmMatch(firstMatch.id);
+assert(api.state.matches.find((match) => match.id === firstMatch.id).confirmed, "HR confirmation should persist on the selected match");
+const confirmedCase = api.caseById(firstMatch.caseId);
+const confirmedTalent = api.talentById(firstMatch.talentId);
+assert(confirmedCase.status === "proposed", "confirmed case should move to proposed status");
+assert(confirmedTalent.status === "proposing", "confirmed talent should move to proposing status");
+assert(confirmedTalent.proposalHistory.length > 0, "confirmed talent should keep proposal history");
 
-api.state.auditLog = [
-  {
-    time: "2026-07-23T01:00:00.000Z",
-    action: "match_run_completed",
-    mode: "local",
-    metadata: {
-      candidateCount: 120,
-      source: "local",
-      durationMs: 1800,
-      totalWeight: 100,
-      requirementConfirmed: true,
-      performanceReady: true,
-    },
-  },
-];
-const history = api.matchRunHistory();
-assert(history.length === 1, "match history should include completed match runs");
-assert(history[0].candidateCount === 120 && history[0].performanceReady, "match history should preserve run metadata");
+const pastedCases = api.parseCaseFromPastedText("急募 Java AWS 案件\n単価: 75000円\n勤務地: 東京\n\n募集 React TypeScript 案件\n単価: 65000円\nフルリモート");
+assert(pastedCases.length >= 2, "pasted chat history should create multiple case candidates");
 
-const dedupedResumeCandidates = api.dedupeCandidateRecords([
-  { id: "xlsx-1", name: "Resume A", title: "Engineer", summary: "same", evidence: [{ text: "resume.xlsx / row 1" }] },
-  { id: "xlsx-2", name: "Resume A", title: "Engineer", summary: "same", evidence: [{ text: "resume.xlsx / row 2" }] },
-  { id: "docx-1", name: "01_佐藤_蓮", title: "Laravel Engineer", summary: "docx", evidence: [{ text: "01_佐藤_蓮.docx" }] },
-  { id: "json-1", name: "01_佐藤_蓮", title: "Laravel Engineer", summary: "json", evidence: [{ text: "01_佐藤_蓮.json" }] },
-  { id: "csv-1", name: "CSV A", title: "Engineer", summary: "same", evidence: [{ text: "ats.csv / row 1" }] },
-  { id: "csv-2", name: "CSV B", title: "Engineer", summary: "same", evidence: [{ text: "ats.csv / row 2" }] },
-]);
-assert(dedupedResumeCandidates.filter((candidate) => /\.xlsx/i.test(candidate.evidence[0].text)).length === 1, "xlsx resume duplicates should collapse to one candidate");
-assert(dedupedResumeCandidates.filter((candidate) => /佐藤_蓮/i.test(candidate.evidence[0].text)).length === 1, "same candidate imported from different resume file types should collapse to one candidate");
-assert(dedupedResumeCandidates.filter((candidate) => /\.csv/i.test(candidate.evidence[0].text)).length === 2, "csv ATS candidates should remain separate");
+api.updateCaseStatus(confirmedCase.id, "hold");
+assert(api.caseById(confirmedCase.id).status === "hold", "case management should update status");
+api.toggleCaseArchive(confirmedCase.id);
+assert(api.caseById(confirmedCase.id).archived, "case management should archive cases");
+api.deleteCase(confirmedCase.id);
+assert(!api.caseById(confirmedCase.id), "case management should delete cases");
+api.updateTalentStatus(confirmedTalent.id, "interview");
+assert(api.talentById(confirmedTalent.id).status === "interview", "talent management should update status");
+api.toggleTalentArchive(confirmedTalent.id);
+assert(api.talentById(confirmedTalent.id).archived, "talent management should archive talents");
 
-const noisyEvidence = api.cleanEvidenceText("field: field: field: field: スタッフ№： field:");
-assert(noisyEvidence === "", "empty field-only evidence should be hidden");
+const talentCount = api.state.talents.length;
+const resumeTalent = api.candidateFromResumeFile("resume.txt", "氏名: 山田 太郎\nJava Spring Boot AWS\n希望単価: 70000円\n稼働待ち");
+api.state.talents.unshift(resumeTalent);
+assert(api.state.talents.length === talentCount + 1, "resume import flow should create one standby candidate");
+assert(resumeTalent.status === "available" && resumeTalent.resumeRawText.includes("Java"), "resume import should preserve raw resume text and available status");
 
-const normalizedEvidence = api.normalizeCandidateEvidence([
-  { label: "上传文件", text: "resume.docx" },
-  { label: "本地解析片段", text: "Laravel PostgreSQL 日本語" },
-  { label: "人工确认建议", text: "field: field:" },
-]);
-assert(normalizedEvidence.length === 2, "meaningless evidence rows should be dropped");
-
-const inferredCandidate = api.inferCandidateFromText("resume.txt", "Laravel Filament PostgreSQL 日本語 顧客定例 AWS ECS", 0);
-const candidateJapaneseText = [
-  inferredCandidate.summary,
-  ...inferredCandidate.strengths,
-  ...inferredCandidate.gaps,
-  ...inferredCandidate.risks,
-  ...inferredCandidate.evidence.map((item) => `${item.label}:${item.text}`),
-].join("\n");
-assert(!/(上传|本地|人工确认|强项|差距|风险|候选人)/.test(candidateJapaneseText), "inferred candidate profile should not show Chinese UI copy");
-assert(inferredCandidate.evidence.some((item) => item.label === "アップロードファイル"), "upload evidence label should be Japanese");
-
-console.log("Logic test passed: core pilot safeguards behave as expected.");
+console.log("Logic test passed: Japanese matching-first workflow behaves as expected.");
